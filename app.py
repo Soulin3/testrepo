@@ -1,9 +1,8 @@
-"""Recipe Box API — BE104 course skeleton.
+import jwt
+import os
+from datetime import datetime, timedelta, timezone
 
-A working Flask + SQLite CRUD API for recipes. It stores data perfectly —
-and it trusts everyone. There is no authentication and no authorization yet.
-That is the point: you will add both, lesson by lesson, in Units 2 and 3.
-"""
+JWT_SECRET = os.environ.get("JWT_SECRET")
 
 import sqlite3
 
@@ -157,7 +156,7 @@ def register():
 @app.post("/login")
 def login():
     data = request.get_json(silent=True) or {}
-
+    print("LOGIN DATA:", data)
     username = data.get("username")
     password = data.get("password")
 
@@ -172,12 +171,19 @@ def login():
     if user is None or not check_password_hash(user["password_hash"], password):
         return jsonify({"error": "invalid login"}), 401
 
-    return jsonify({
-        "id": user["id"],
-        "username": user["username"],
-        "email": user["email"],
-    }), 200
+    expires_at = datetime.now(timezone.utc) + timedelta(hours=1)
 
+    payload = {
+        "sub": str(user["id"]),
+        "username": user["username"],
+        "exp": expires_at,
+    }
+
+    token = jwt.encode(payload, JWT_SECRET, algorithm="HS256")
+
+    return jsonify({
+        "token": token,
+    }), 200
 
 if __name__ == "__main__":
     app.run(debug=True)
